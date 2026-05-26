@@ -1,0 +1,9 @@
+using UnityEngine;
+
+public class RoadInfo : MonoBehaviour
+{
+    public Vector3 roadPosition;
+    public RoadDirection roadDirection;
+    public Quaternion roadRotation;
+    public int surroundingRoadCount;
+}
