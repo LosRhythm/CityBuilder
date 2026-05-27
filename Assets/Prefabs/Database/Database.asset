@@ -18,8 +18,23 @@ MonoBehaviour:
     <Type>k__BackingField: 0
     <Size>k__BackingField: {x: 1, y: 1}
     <Prefab>k__BackingField: {fileID: 3831866681893565602, guid: 97cd949793a8c0b47ae7be5f2772e83a, type: 3}
-  - <Name>k__BackingField: building-type-a
+  - <Name>k__BackingField: buildingArea-S
     <ID>k__BackingField: 1
     <Type>k__BackingField: 1
-    <Size>k__BackingField: {x: 2, y: 2}
-    <Prefab>k__BackingField: {fileID: 8995939490749276221, guid: 94de979fe3fe3cf438e4718e8c5b0486, type: 3}
+    <Size>k__BackingField: {x: 1, y: 1}
+    <Prefab>k__BackingField: {fileID: 2967710380136264710, guid: c6e31c2737208df4eabc2b91f33b9fd4, type: 3}
+  - <Name>k__BackingField: buildingArea-LC
+    <ID>k__BackingField: 2
+    <Type>k__BackingField: 1
+    <Size>k__BackingField: {x: 1, y: 1}
+    <Prefab>k__BackingField: {fileID: 4360192958443013681, guid: 684b5cec87859204cb88f1379c74316b, type: 3}
+  - <Name>k__BackingField: buildingArea-HC
+    <ID>k__BackingField: 3
+    <Type>k__BackingField: 1
+    <Size>k__BackingField: {x: 1, y: 1}
+    <Prefab>k__BackingField: {fileID: 6730566965037022008, guid: 109fc743de3101845a505271079ea750, type: 3}
+  - <Name>k__BackingField: buildingArea-I
+    <ID>k__BackingField: 4
+    <Type>k__BackingField: 1
+    <Size>k__BackingField: {x: 1, y: 1}
+    <Prefab>k__BackingField: {fileID: 6999097216608333068, guid: 5b94396ac7c546346b54390a35f0d494, type: 3}

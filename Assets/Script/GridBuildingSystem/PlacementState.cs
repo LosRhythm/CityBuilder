@@ -11,6 +11,7 @@ public class PlacementState : IBuildingState
     PreviewSystem previewSystem;
     ObjectDatabaseSO dataBase;
     GridData roadData;
+    BuildingAreaDatabase buildingAreaDatabase;
     ObjectPlacer objectPlacer;
     Quaternion rotation;
     Vector3 offset;
@@ -20,6 +21,7 @@ public class PlacementState : IBuildingState
                           PreviewSystem previewSystem,
                           ObjectDatabaseSO dataBase,
                           GridData roadData,
+                          BuildingAreaDatabase buildingAreaDatabase,
                           ObjectPlacer objectPlacer,
                           Quaternion rotation)
     {
@@ -28,11 +30,12 @@ public class PlacementState : IBuildingState
         this.previewSystem = previewSystem;
         this.dataBase = dataBase;
         this.roadData = roadData;
+        this.buildingAreaDatabase = buildingAreaDatabase;
         this.objectPlacer = objectPlacer;
         this.rotation = rotation;
 
         selectedObjectIndex = dataBase.objectDataList.FindIndex(x => x.ID == ID);
-        if(selectedObjectIndex > -1)
+        if (selectedObjectIndex > -1)
         {
             previewSystem.StartShowingPlacementPreview(dataBase.objectDataList[selectedObjectIndex].Prefab,
                                                        dataBase.objectDataList[selectedObjectIndex].Size,
@@ -51,25 +54,50 @@ public class PlacementState : IBuildingState
 
     public GameObject OnAction(Vector3Int gridPosition, Quaternion rotation, Transform structureParent)
     {
-        bool placementValidity = CheckPlacementValidity(gridPosition, selectedObjectIndex);
-        if(!placementValidity)
-        {
-            return null;
-        }
+        CalculateOffset(dataBase.objectDataList[selectedObjectIndex].Size);
 
-        int index = objectPlacer.PlacedObject(dataBase.objectDataList[selectedObjectIndex].Prefab,
+        bool placementValidity;
+        int index = -1;
+
+        if (ID == 0)
+        {
+            placementValidity = CheckPlacementValidity(gridPosition, selectedObjectIndex);
+            if (!placementValidity)
+                return null;
+
+            index = objectPlacer.PlacedObject(dataBase.objectDataList[selectedObjectIndex].Prefab,
                                               gridPosition,
                                               offset,
                                               rotation,
                                               structureParent);
 
-        roadData.AddObjectAt(gridPosition,
-                             dataBase.objectDataList[selectedObjectIndex].Size,
-                             dataBase.objectDataList[selectedObjectIndex].ID,
-                             index,
-                             rotation);
+            roadData.AddObjectAt(gridPosition,
+                        dataBase.objectDataList[selectedObjectIndex].Size,
+                        dataBase.objectDataList[selectedObjectIndex].ID,
+                        index,
+                        rotation);
+        }
+        else if (ID == 1 || ID == 2 || ID == 3 || ID == 4)
+        {
+            placementValidity = CheckBuildingPositionValidity(gridPosition, gridPosition + offset, selectedObjectIndex);
+            if (!placementValidity)
+                return null;
 
-        CalculateOffset(dataBase.objectDataList[selectedObjectIndex].Size);
+            index = objectPlacer.PlacedObject(dataBase.objectDataList[selectedObjectIndex].Prefab,
+                                  gridPosition,
+                                  offset,
+                                  rotation,
+                                  structureParent);
+
+            roadData.AddObjectAt(gridPosition,
+                                    dataBase.objectDataList[selectedObjectIndex].Size,
+                                    dataBase.objectDataList[selectedObjectIndex].ID,
+                                    index,
+                                    rotation);
+            Debug.Log($"Object {ID} placed at {gridPosition}");
+
+        }
+
         previewSystem.UpdatePreviewPosition(grid.CellToLocal(gridPosition), offset, false);
         previewSystem.UpdatePreviewRotation(rotation);
 
@@ -83,18 +111,38 @@ public class PlacementState : IBuildingState
 
     public void UpdateState(Vector3Int gridPositon, Quaternion rotation)
     {
-        bool placementValidity = CheckPlacementValidity(gridPositon, selectedObjectIndex);
+        bool placementValidity = false;
 
         CalculateOffset(dataBase.objectDataList[selectedObjectIndex].Size);
+
+        if(ID == 0)
+        {
+            placementValidity = CheckPlacementValidity(gridPositon, selectedObjectIndex);
+        }
+        else if (ID == 1 || ID == 2 || ID == 3 || ID == 4)
+        {
+            placementValidity = CheckBuildingPositionValidity(gridPositon, gridPositon + offset, selectedObjectIndex);
+        }
+
         previewSystem.UpdatePreviewPosition(grid.CellToLocal(gridPositon), offset, placementValidity);
         previewSystem.UpdatePreviewRotation(rotation);
     }
 
     private void CalculateOffset(Vector2Int objectSize)
     {
-        offset = new Vector3(objectSize.x* 0.5f, 0, objectSize.y* 0.5f);
+        offset = new Vector3(objectSize.x * 0.5f, 0, objectSize.y * 0.5f);
+    }
+
+    private bool CheckBuildingPositionValidity(Vector3Int gridPosition, Vector3 position, int selectedObjectIndex)
+    {
+        bool IsEnableToBuildAtWithoutRepeatResult = buildingAreaDatabase.CanBuildAt(position, dataBase.objectDataList[selectedObjectIndex].Size);
+        bool CanPlaceObjectAtResult = CheckPlacementValidity(gridPosition, selectedObjectIndex);
+        
+        Debug.Log($"IsEnableToBuildAtWithoutRepeatResult {IsEnableToBuildAtWithoutRepeatResult} CanPlaceObjectAtResult {CanPlaceObjectAtResult}");
+
+        return IsEnableToBuildAtWithoutRepeatResult && CanPlaceObjectAtResult;
     }
 
 
-    
+
 }

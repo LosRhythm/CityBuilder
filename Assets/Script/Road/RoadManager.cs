@@ -11,7 +11,6 @@ public enum RoadDirection
     None
 }
 
-public delegate void OnStructureChanged(GameObject changedStructure, bool isRemoving);
 
 public class RoadManager : MonoBehaviour
 {
@@ -32,7 +31,6 @@ public class RoadManager : MonoBehaviour
     [SerializeField] GameObject roadStraightPath;
     [SerializeField] public string roadStraightPathTag = "StraightPath";
 
-    public event OnStructureChanged OnStructureChanged;
 
     //获取当前道路的位置，方向
     //获取当前道路四周的道路
@@ -52,7 +50,9 @@ public class RoadManager : MonoBehaviour
             Debug.LogError($"ObjectPlacer is null {this}");
             return;
         }
-        placementSystem.OnPlaceStructure += GetCurrentRoad;
+
+        EventBus.Instance.Listen<GameObject>(GameEvent.OnPlaceStructure, GetCurrentRoad);
+        //placementSystem.OnPlaceStructure += GetCurrentRoad;
 
         roadData = placementSystem.GetRoadData();
         if (roadData == null)
@@ -534,16 +534,18 @@ public class RoadManager : MonoBehaviour
     #region 修改当前道路的类型
     void ModifyRoadType(GameObject currentRoad, GameObject newRoadType, Quaternion rotation)
     {
-        OnStructureChangedTrigger(currentRoad, true);   //删除当前道路的建设区域
+        EventBus.Instance.Trigger(GameEvent.OnStructureChanged, currentRoad, true);
+        //OnStructureChangedTrigger(currentRoad, true);   //删除当前道路的建设区域
         Vector3Int currentGridPosition = grid.WorldToCell(currentRoad.transform.position);
         int gameObjectIndex = roadData.GetRepresentationIndex(currentGridPosition);
-        //Debug.LogWarning($"gameObjectIndex: {gameObjectIndex}");
         if (gameObjectIndex == -1)
             return;
 
         GameObject newRoad = objectPlacer.ReplaceObjectAt(gameObjectIndex, newRoadType, rotation, structureParent);
         UpdateRoadInfo(newRoad, JudgeSurroundingRoad(newRoad), GetRoadDirection(newRoad));
-        OnStructureChangedTrigger(newRoad, false);   //添加新道路的建设区域
+        
+        EventBus.Instance.Trigger(GameEvent.OnStructureChanged, newRoad, false);
+        //OnStructureChangedTrigger(newRoad, false);   //添加新道路的建设区域
     }
 
     #endregion
@@ -576,10 +578,8 @@ public class RoadManager : MonoBehaviour
     }
     #endregion
 
-    #region 事件
-    public void OnStructureChangedTrigger(GameObject changedStructure, bool isRemoving)
+    private void OnDestory()
     {
-        OnStructureChanged?.Invoke(changedStructure, isRemoving);
+        EventBus.Instance.Unlisten<GameObject>(GameEvent.OnPlaceStructure, GetCurrentRoad);
     }
-    #endregion
 }

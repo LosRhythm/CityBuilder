@@ -4,6 +4,7 @@ using UnityEngine;
 
 public delegate void OnPlaceStructure(GameObject placedGameObject);
 public delegate void OnContactBuildingAreaManager(GameObject contactGameObject, bool isRemoving);
+public delegate void OnEnableToBuildAreaChanged(GameObject roadGameObject);
 public class PlacementSystem : MonoBehaviour
 {
     [Header("==== PLACEMENT SETTINGS ====")]
@@ -12,6 +13,8 @@ public class PlacementSystem : MonoBehaviour
     [SerializeField] PreviewSystem previewSystem;
     [SerializeField] Grid grid;
     [SerializeField] ObjectDatabaseSO dataBase;
+    [SerializeField] BuildingAreaDatabase buildingAreaDatabase;
+    [SerializeField] BuildingAreaManager buildingAreaManager;
     [SerializeField] ObjectPlacer objectPlacer;
     [SerializeField] Transform structureParent;
     [SerializeField] GameObject gridVisualization;
@@ -22,8 +25,7 @@ public class PlacementSystem : MonoBehaviour
 
     private GridData roadData;
     private Vector3Int lastDetectedPositio = Vector3Int.zero;
-    public event OnPlaceStructure OnPlaceStructure;
-    public event OnContactBuildingAreaManager OnContactBuildingAreaManager;
+
 
     void Start()
     {
@@ -34,6 +36,7 @@ public class PlacementSystem : MonoBehaviour
         {
             Debug.LogError($"RoadData is null {this}");
         }
+
     }
 
     public void StartPlacement(int ID)
@@ -48,6 +51,7 @@ public class PlacementSystem : MonoBehaviour
                                            previewSystem,
                                            dataBase,
                                            roadData,
+                                           buildingAreaDatabase,
                                            objectPlacer,
                                            rotation);
 
@@ -82,16 +86,29 @@ public class PlacementSystem : MonoBehaviour
         Vector3Int gridPosition = grid.WorldToCell(mousePosition);
         GameObject placedObject = buildingState.OnAction(gridPosition, rotation, structureParent);
 
-        if (this.ID == 0)
+        if(placedObject == null)
+            return;
+        if (placedObject.CompareTag("StraightPath")
+            || placedObject.CompareTag("IntersectionPath")
+            || placedObject.CompareTag("CrossroadPath")
+            || placedObject.CompareTag("BendSquare"))
         {
-            if (buildingState is PlacementState && placedObject != null)
+            if (buildingState is PlacementState)
             {
-                ModifyContactBuildingAreaManager(placedObject, false);
-                OnPlaceStructureTrigger(placedObject);
+                EventBus.Instance.Trigger(GameEvent.OnContactBuildingAreaManager, placedObject, false);
+                EventBus.Instance.Trigger(GameEvent.OnPlaceStructure, placedObject);
+                //ModifyContactBuildingAreaManager(placedObject, false);
             }
-            else if (buildingState is RemovingState && placedObject != null)
+            else if (buildingState is RemovingState)
             {
-                ModifyContactBuildingAreaManager(placedObject, true);
+                EventBus.Instance.Trigger(GameEvent.OnContactBuildingAreaManager, placedObject, true);
+                //ModifyContactBuildingAreaManager(placedObject, true);
+
+                // 采用事件总线触发可建造区域变更事件
+                EventBus.Instance.Trigger(GameEvent.OnEnableToBuildAreaChanged, placedObject);
+                //OnEnableToBuildAreaChangedTrigger(placedObject);
+
+
                 Vector3[] directions = { Vector3.forward, Vector3.back, Vector3.left, Vector3.right };
                 GameObject neighborObject = null;
                 foreach (var dir in directions)
@@ -101,11 +118,14 @@ public class PlacementSystem : MonoBehaviour
                     neighborObject = objectPlacer.TryGetObjectAt(neighborGridPosition);
                     if (neighborObject != null)
                     {
-                        OnPlaceStructureTrigger(neighborObject);
+                        // 采用事件总线触发结构放置事件
+                        EventBus.Instance.Trigger(GameEvent.OnPlaceStructure, neighborObject);
+                        //OnPlaceStructureTrigger(neighborObject);
                     }
                 }
             }
         }
+
 
     }
 
@@ -137,6 +157,7 @@ public class PlacementSystem : MonoBehaviour
         }
     }
 
+#region 物体转向
     private void Turn()
     {
         SetRotation(Quaternion.Euler(0, 90, 0));
@@ -148,17 +169,9 @@ public class PlacementSystem : MonoBehaviour
         rotation *= targetRotation;
         return rotation;
     }
+#endregion
 
-    private void OnPlaceStructureTrigger(GameObject placedGameObject)
-    {
-        OnPlaceStructure?.Invoke(placedGameObject);
-    }
-
-    private void ModifyContactBuildingAreaManager(GameObject contactGameObject, bool isRemoving)
-    {
-        OnContactBuildingAreaManager?.Invoke(contactGameObject, isRemoving);
-    }
-
+#region 杂项
     private Vector3 CalculateOffset(Vector2Int objectSize)
     {
         return new Vector3(objectSize.x * 0.5f, 0, objectSize.y * 0.5f);
@@ -175,6 +188,6 @@ public class PlacementSystem : MonoBehaviour
     }
 
 
-
+    #endregion
 
 }

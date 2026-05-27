@@ -31,8 +31,10 @@ public class BuildingAreaManager : MonoBehaviour
             return;
         }
 
-        placementSystem.OnContactBuildingAreaManager += ModifyEnableToBuildArea;
-        roadManager.OnStructureChanged += ModifyEnableToBuildArea;
+        EventBus.Instance.Listen<GameObject, bool>(GameEvent.OnContactBuildingAreaManager, ModifyEnableToBuildArea);
+        //placementSystem.OnContactBuildingAreaManager += ModifyEnableToBuildArea;
+        EventBus.Instance.Listen<GameObject, bool>(GameEvent.OnStructureChanged, ModifyEnableToBuildArea);
+        //roadManager.OnStructureChanged += ModifyEnableToBuildArea;
 
 
     }
@@ -44,6 +46,7 @@ public class BuildingAreaManager : MonoBehaviour
         Quaternion roadRotation = placedGameObject.transform.rotation;
         Vector3 roadPosition = placedGameObject.transform.position;
         Vector3 tempPosition = roadPosition;
+
         if (isRemoving == false)
         {
             //添加可建造区域
@@ -209,6 +212,11 @@ public class BuildingAreaManager : MonoBehaviour
 
     }
 
+    private void OnDestroy()
+    {
+        EventBus.Instance.Unlisten<GameObject, bool>(GameEvent.OnStructureChanged, ModifyEnableToBuildArea);
+        EventBus.Instance.Unlisten<GameObject, bool>(GameEvent.OnContactBuildingAreaManager, ModifyEnableToBuildArea);
+    }
 
 
 
