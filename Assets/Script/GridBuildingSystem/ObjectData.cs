@@ -18,3 +18,4 @@ public enum ObjectType
     Road,
     Building,
 }
+

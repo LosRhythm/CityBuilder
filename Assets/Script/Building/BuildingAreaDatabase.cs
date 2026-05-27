@@ -38,13 +38,13 @@ public class BuildingAreaDatabase : MonoBehaviour
 
     public bool CanBuildAt(Vector3 position, Vector2Int objectSize)
     {
-        Debug.Log($"MousePosition: {position}, {objectSize}");
+        //Debug.Log($"MousePosition: {position}, {objectSize}");
         List<Vector3> buildingArea = CalculateBuildingArea(position, objectSize);
         foreach (var pos in buildingArea)
         {
             if (!IsEnableToBuildAtWithoutRepeat(pos))
             {
-                Debug.Log($"pos: {pos} is not enable to build at");
+                //Debug.Log($"pos: {pos} is not enable to build at");
                 return false;
             }
         }

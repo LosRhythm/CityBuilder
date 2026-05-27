@@ -5,144 +5,57 @@ using UnityEngine;
 
 public class PlacementState : IBuildingState
 {
-    private int selectedObjectIndex = -1;
-    int ID;
-    Grid grid;
-    PreviewSystem previewSystem;
-    ObjectDatabaseSO dataBase;
-    GridData roadData;
-    BuildingAreaDatabase buildingAreaDatabase;
-    ObjectPlacer objectPlacer;
-    Quaternion rotation;
-    Vector3 offset;
+    private readonly ObjectData objectData;
+    private readonly IPlacementStrategy strategy;
+    private readonly PlacementContext ctx;
+    private readonly PreviewSystem previewSystem;
 
-    public PlacementState(int ID,
-                          Grid grid,
-                          PreviewSystem previewSystem,
-                          ObjectDatabaseSO dataBase,
-                          GridData roadData,
-                          BuildingAreaDatabase buildingAreaDatabase,
-                          ObjectPlacer objectPlacer,
+    public PlacementState(ObjectData objectData,
+                          PlacementContext cxt,
                           Quaternion rotation)
     {
-        this.ID = ID;
-        this.grid = grid;
-        this.previewSystem = previewSystem;
-        this.dataBase = dataBase;
-        this.roadData = roadData;
-        this.buildingAreaDatabase = buildingAreaDatabase;
-        this.objectPlacer = objectPlacer;
-        this.rotation = rotation;
+        this.objectData = objectData;
+        this.ctx = cxt;
+        previewSystem = cxt.previewSystem;
 
-        selectedObjectIndex = dataBase.objectDataList.FindIndex(x => x.ID == ID);
-        if (selectedObjectIndex > -1)
-        {
-            previewSystem.StartShowingPlacementPreview(dataBase.objectDataList[selectedObjectIndex].Prefab,
-                                                       dataBase.objectDataList[selectedObjectIndex].Size,
-                                                       rotation);
-        }
-        else
-        {
-            throw new System.Exception($"Object with ID {ID} not found in database");
-        }
+        // 关键：根据 ObjectType 选择策略，只做一次分发
+        strategy = CreateStrategy(objectData);
+
+        previewSystem.StartShowingPlacementPreview(objectData.Prefab,
+                                                   objectData.Size,
+                                                   rotation);
     }
 
-    public void EndState()
+    private static IPlacementStrategy CreateStrategy(ObjectData data)
     {
-        previewSystem.StopShowingPlacementPreview();
-    }
-
-    public GameObject OnAction(Vector3Int gridPosition, Quaternion rotation, Transform structureParent)
-    {
-        CalculateOffset(dataBase.objectDataList[selectedObjectIndex].Size);
-
-        bool placementValidity;
-        int index = -1;
-
-        if (ID == 0)
+        return data.Type switch
         {
-            placementValidity = CheckPlacementValidity(gridPosition, selectedObjectIndex);
-            if (!placementValidity)
-                return null;
+            ObjectType.Road => new RoadPlacementStrategy(data),
+            ObjectType.Building => new BuildingPlacementStrategy(data),
+            _ => throw new System.Exception($"Unknown ObjectType {data.Type}"),
+        };
 
-            index = objectPlacer.PlacedObject(dataBase.objectDataList[selectedObjectIndex].Prefab,
-                                              gridPosition,
-                                              offset,
-                                              rotation,
-                                              structureParent);
-
-            roadData.AddObjectAt(gridPosition,
-                        dataBase.objectDataList[selectedObjectIndex].Size,
-                        dataBase.objectDataList[selectedObjectIndex].ID,
-                        index,
-                        rotation);
-        }
-        else if (ID == 1 || ID == 2 || ID == 3 || ID == 4)
-        {
-            placementValidity = CheckBuildingPositionValidity(gridPosition, gridPosition + offset, selectedObjectIndex);
-            if (!placementValidity)
-                return null;
-
-            index = objectPlacer.PlacedObject(dataBase.objectDataList[selectedObjectIndex].Prefab,
-                                  gridPosition,
-                                  offset,
-                                  rotation,
-                                  structureParent);
-
-            roadData.AddObjectAt(gridPosition,
-                                    dataBase.objectDataList[selectedObjectIndex].Size,
-                                    dataBase.objectDataList[selectedObjectIndex].ID,
-                                    index,
-                                    rotation);
-            Debug.Log($"Object {ID} placed at {gridPosition}");
-
-        }
-
-        previewSystem.UpdatePreviewPosition(grid.CellToLocal(gridPosition), offset, false);
-        previewSystem.UpdatePreviewRotation(rotation);
-
-        return objectPlacer.TryGetObjectAt(index);
-    }
-
-    private bool CheckPlacementValidity(Vector3Int gridPosition, int selectedObjectIndex)
-    {
-        return roadData.CanPlaceObjectAt(gridPosition, dataBase.objectDataList[selectedObjectIndex].Size);
     }
 
     public void UpdateState(Vector3Int gridPositon, Quaternion rotation)
     {
-        bool placementValidity = false;
-
-        CalculateOffset(dataBase.objectDataList[selectedObjectIndex].Size);
-
-        if(ID == 0)
-        {
-            placementValidity = CheckPlacementValidity(gridPositon, selectedObjectIndex);
-        }
-        else if (ID == 1 || ID == 2 || ID == 3 || ID == 4)
-        {
-            placementValidity = CheckBuildingPositionValidity(gridPositon, gridPositon + offset, selectedObjectIndex);
-        }
-
-        previewSystem.UpdatePreviewPosition(grid.CellToLocal(gridPositon), offset, placementValidity);
+        bool valid = strategy.CanPlaceAt(gridPositon, ctx);
+        previewSystem.UpdatePreviewPosition(ctx.grid.CellToLocal(gridPositon),
+                                            OffsetCalculator.GetLeftButtomToCenterOffset(objectData.Size),
+                                            valid);
         previewSystem.UpdatePreviewRotation(rotation);
     }
 
-    private void CalculateOffset(Vector2Int objectSize)
+    public GameObject OnAction(Vector3Int gridPosition, Quaternion rotation, Transform structureParent)
     {
-        offset = new Vector3(objectSize.x * 0.5f, 0, objectSize.y * 0.5f);
+        var result = strategy.ExecutePlace(gridPosition, rotation, ctx);
+        previewSystem.UpdatePreviewPosition(ctx.grid.CellToLocal(gridPosition),
+                                            OffsetCalculator.GetLeftButtomToCenterOffset(objectData.Size),
+                                            false);
+        previewSystem.UpdatePreviewRotation(rotation);
+        return result;
     }
 
-    private bool CheckBuildingPositionValidity(Vector3Int gridPosition, Vector3 position, int selectedObjectIndex)
-    {
-        bool IsEnableToBuildAtWithoutRepeatResult = buildingAreaDatabase.CanBuildAt(position, dataBase.objectDataList[selectedObjectIndex].Size);
-        bool CanPlaceObjectAtResult = CheckPlacementValidity(gridPosition, selectedObjectIndex);
-        
-        Debug.Log($"IsEnableToBuildAtWithoutRepeatResult {IsEnableToBuildAtWithoutRepeatResult} CanPlaceObjectAtResult {CanPlaceObjectAtResult}");
-
-        return IsEnableToBuildAtWithoutRepeatResult && CanPlaceObjectAtResult;
-    }
-
-
+    public void EndState() => previewSystem.StopShowingPlacementPreview();
 
 }

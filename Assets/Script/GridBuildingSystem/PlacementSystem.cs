@@ -25,6 +25,7 @@ public class PlacementSystem : MonoBehaviour
 
     private GridData roadData;
     private Vector3Int lastDetectedPositio = Vector3Int.zero;
+    private PlacementContext ctx;
 
 
     void Start()
@@ -37,6 +38,15 @@ public class PlacementSystem : MonoBehaviour
             Debug.LogError($"RoadData is null {this}");
         }
 
+        ctx = new PlacementContext();
+
+        ctx.roadData = roadData;
+        ctx.BuildingAreaDatabase = buildingAreaDatabase;
+        ctx.objectPlacer = objectPlacer;
+        ctx.previewSystem = previewSystem;
+        ctx.grid = grid;
+        ctx.structureParent = structureParent;
+
     }
 
     public void StartPlacement(int ID)
@@ -46,13 +56,8 @@ public class PlacementSystem : MonoBehaviour
         rotation = Quaternion.identity;
         gridVisualization.SetActive(true);
 
-        buildingState = new PlacementState(this.ID, 
-                                           grid,
-                                           previewSystem,
-                                           dataBase,
-                                           roadData,
-                                           buildingAreaDatabase,
-                                           objectPlacer,
+        buildingState = new PlacementState(dataBase.objectDataList[ID],
+                                           ctx,
                                            rotation);
 
         playerInput.onConfirm += PlaceStructure;

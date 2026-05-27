@@ -573,6 +573,8 @@ public class RoadManager : MonoBehaviour
     #region 获取当前道路的连通量
     int GetRoadConnectedCount(GameObject currentRoad)
     {
+        if(currentRoad == null)
+            return 0;
         RoadInfo roadInfo = currentRoad.GetComponent<RoadInfo>();
         return roadInfo.surroundingRoadCount;
     }
