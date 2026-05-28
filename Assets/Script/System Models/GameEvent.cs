@@ -8,4 +8,8 @@ public enum GameEvent
     OnContactBuildingAreaManager,
     OnEnableToBuildAreaChanged,
     OnStructureChanged,
+
+    OnConfirm,
+    OnCancel,
+    OnTurn,
 }
