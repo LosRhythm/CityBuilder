@@ -20,6 +20,7 @@ public class RoadManager : MonoBehaviour
     private ObjectPlacer objectPlacer;
     private GridData roadData;
     private GameObject currentRoad;
+    private RoadType roadType;
 
 
     [SerializeField] GameObject roadBendSquare;
@@ -389,21 +390,35 @@ public class RoadManager : MonoBehaviour
         bool hasWest = objectPlacer.TryGetObjectAt(pos - Vector3.right);
 
         if (currentSurroundingRoadCount == 4)
+        {
+            roadType = RoadType.CrossroadPath;
             return roadCrossroadPath;
+        }
         else if (currentSurroundingRoadCount == 3)
         {
+            roadType = RoadType.IntersectionPath;
             return roadIntersectionPath;
         }
         else if (currentSurroundingRoadCount == 2)
         {
             if (!(hasNorth && hasSouth) && !(hasEast && hasWest))
+            {
+                roadType = RoadType.BendSquare;
                 return roadBendSquare;
+            }
             else
+            {
+                roadType = RoadType.StraightPath;
                 return roadStraightPath;
+            }
         }
         else if (currentSurroundingRoadCount == 1)
+        {
+            roadType = RoadType.StraightPath;
             return null;
+        }
 
+        roadType = RoadType.StraightPath;
         return null;
     }
 
@@ -554,6 +569,7 @@ public class RoadManager : MonoBehaviour
     private void UpdateRoadInfo(GameObject currentRoad, int currentSurroundingRoadCount, RoadDirection roadDirection)
     {
         RoadInfo roadInfo = currentRoad.GetComponent<RoadInfo>();
+        roadInfo.roadType = roadType;
         roadInfo.roadPosition = currentRoad.transform.position;
         roadInfo.roadDirection = roadDirection;
         roadInfo.surroundingRoadCount = currentSurroundingRoadCount;
